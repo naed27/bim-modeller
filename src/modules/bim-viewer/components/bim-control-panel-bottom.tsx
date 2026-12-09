@@ -1,4 +1,3 @@
-import { cn } from "@/lib/utils";
 import { useContext } from "react";
 import { BimViewerContext } from "../bim-viewer";
 import SmartButton from "@/components/ui/smart-button";
@@ -8,14 +7,10 @@ export default function BimControlPanelBottom() {
 
     const {
         hasModel,
-        isEditMode,
-        showMarkers,
         sidebarLeftLogic,
         sidebarRightLogic,
         loadFileModalLogic,
 
-        setIsEditMode,
-        setShowMarkers,
         handleLoadIfcFile,
         handleLoadFragFile,
         handleClearFragments,
@@ -23,28 +18,14 @@ export default function BimControlPanelBottom() {
         handleLoadSampleFragFile,
     } = useContext(BimViewerContext)
 
-    const toggleSideBarLeft = (indexValue?: number)=> {
-        if(sidebarLeftLogic?.contextValue?.tabIndex === indexValue)
-            return sidebarLeftLogic?.toggleMenu?.()
-        return sidebarLeftLogic?.openMenu?.({tabIndex: indexValue})
-    }
-    
-    const toggleSideBarRight = (indexValue?: number)=> {
-        if(sidebarRightLogic?.contextValue?.tabIndex === indexValue)
-            return sidebarRightLogic?.toggleMenu?.()
-        return sidebarRightLogic?.openMenu?.({tabIndex: indexValue})
-    }
-
     return (
         <div className="flex flex-nowrap gap-2 justify-between w-full mt-auto">
             <div className="flex flex-wrap gap-2 justify-center">
-                <SmartButton hide={!hasModel || isEditMode} label="View Stats" onClick={()=>toggleSideBarLeft?.(0)}/>
-                <SmartButton hide={!hasModel || isEditMode} label="View Charts" onClick={()=>toggleSideBarLeft?.(1)}/>
-                <SmartButton hide={!hasModel || isEditMode} label="View Counts" onClick={()=>toggleSideBarLeft?.(2)}/>
                 <SmartButton 
-                hide={!isEditMode} 
-                className={'pointer-events-none'}
-                label={`Double click to select an object`}/>
+                    hide={!hasModel} 
+                    label="Model Objects" 
+                    onClick={() => sidebarLeftLogic?.toggleMenu?.()}
+                />
             </div>
             
             <div className="flex flex-wrap gap-2 justify-center">
@@ -56,15 +37,17 @@ export default function BimControlPanelBottom() {
             </div>
 
             <div className="flex flex-wrap gap-2 justify-center">
-                <SmartButton hide={!hasModel || isEditMode} label="View Counts" onClick={()=>toggleSideBarRight?.(2)}/>
-                <SmartButton hide={!hasModel || isEditMode} label="View Charts" onClick={()=>toggleSideBarRight?.(1)}/>
-                <SmartButton hide={!hasModel || isEditMode} label="View Stats" onClick={()=>toggleSideBarRight?.(0)}/>
+                <SmartButton 
+                    hide={!hasModel} 
+                    label="Object Inspector" 
+                    onClick={() => sidebarRightLogic?.toggleMenu?.()}
+                />
             </div>
 
             <SmartModal {...loadFileModalLogic}>
                 <div className="flex gap-2 flex-wrap">
-                    <SmartButton label='Upload .FRAG File' onClick={handleLoadFragFile}/>
-                    <SmartButton label='Upload .IFC File' onClick={handleLoadIfcFile}/>
+                    <SmartButton label="Upload .FRAG File" onClick={handleLoadFragFile}/>
+                    <SmartButton label="Upload .IFC File" onClick={handleLoadIfcFile}/>
                 </div>
             </SmartModal>
         </div>

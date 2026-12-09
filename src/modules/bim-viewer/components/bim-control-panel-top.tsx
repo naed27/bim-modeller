@@ -1,75 +1,74 @@
-import { cn } from "@/lib/utils";
 import { useContext } from "react";
 import { BimViewerContext } from "../bim-viewer";
 import SmartButton from "@/components/ui/smart-button";
-import ENGINE from "@/lib/that-open/instance";
-import { capitalizeFirstLetter } from "@/helpers/format-helpers";
 
 export default function BimControlPanelTop() {
 
     const {
         hasModel,
-        isEditMode, setIsEditMode,
-        showMarkers, setShowMarkers,
-        transformMode, setTransformMode,
+        isLoading,
+        selectedObject,
+        isIsolated,
+        hiddenObjectKeys,
+        hiddenCategories,
+        cameraProjection,
+        showGrid,
+        sectionPlaneCount,
+        handleResetView,
+        handleShowAllObjects,
+        handleToggleProjection,
+        handleToggleGrid,
+        handleClearSectionPlanes,
     } = useContext(BimViewerContext)
+
+    const hasHiddenOrIsolated =
+        isIsolated ||
+        (hiddenObjectKeys?.length ?? 0) > 0 ||
+        (hiddenCategories?.length ?? 0) > 0
+
     return (
         <div className="flex flex-nowrap gap-2 justify-between w-full mb-auto">
             <div className="flex flex-wrap gap-2 justify-start">
                 <SmartButton 
-                onClick={()=>{
-                    setIsEditMode(c=>!c)
-                    setShowMarkers(false)
-                }}
-                label={`Edit Model`}
-                hide={!hasModel || isEditMode} 
-                className={cn(isEditMode ? `bg-blue-700 hover:bg-blue-800` : '')}/>
-
-                <SmartButton 
-                hide={!hasModel || isEditMode} 
-                onClick={()=>setShowMarkers(c=>!c)}
-                label={`Show Markers: ${showMarkers ? 'ON' : 'OFF'}`}
-                className={cn(showMarkers ? `bg-blue-700 hover:bg-blue-800` : '')}/>
-                
-                <SmartButton 
-                label={`Apply Changes`}
-                hide={!hasModel || !isEditMode} 
-                onClick={()=>{
-                    ENGINE?.generalEditor?.applyChanges?.()
-                    setIsEditMode(false)
-                }}
-                className={cn(`bg-green-800 hover:bg-green-900`)}/>
-
-                <SmartButton 
-                label={`Transform Mode: ${(()=>{
-                    if(transformMode === 'rotate') return capitalizeFirstLetter('Rotate')
-                    if(transformMode === 'translate') return capitalizeFirstLetter('Linear')
-                })()}`}
-                hide={!hasModel || !isEditMode} 
-                onClick={()=>{
-                    const currentMode = ENGINE?.generalEditor?.getControlsMode?.()
-                    const newValue = (()=>{
-                        if(currentMode === 'rotate') return 'translate'
-                        if(currentMode === 'translate') return 'rotate'
-                        return 'translate'
-                    })()
-                    setTransformMode(newValue)
-                    ENGINE?.generalEditor?.setControlsMode?.(newValue)
-                }}/>
+                    hide={!hasModel || !selectedObject} 
+                    className="pointer-events-none bg-blue-950/90 border-blue-400"
+                    label={`Selected: ${selectedObject?.name ?? ''}`}
+                />
+                <SmartButton
+                    hide={!hasModel || !hasHiddenOrIsolated}
+                    disabled={isLoading}
+                    label={isIsolated ? "Show All (Unisolate)" : "Show All Hidden"}
+                    onClick={handleShowAllObjects}
+                />
+                <SmartButton
+                    hide={!hasModel || sectionPlaneCount <= 0}
+                    disabled={isLoading}
+                    label={`Clear Sections (${sectionPlaneCount})`}
+                    onClick={handleClearSectionPlanes}
+                />
             </div>
             
-            <div className="flex flex-wrap gap-2 justify-center">
-            </div>
+            <div className="flex flex-wrap gap-2 justify-center" />
 
             <div className="flex flex-wrap gap-2 justify-end">
-                <SmartButton 
-                hide={!hasModel} 
-                className={'pointer-events-none'}
-                label={`Current Mode: ${(()=>{
-                    if(isEditMode) return 'Editing'
-                    if(showMarkers) return 'Showing & Adding Markers'
-                    return 'View'
-                })()}`}/>
+                {/* <SmartButton
+                    hide={!hasModel}
+                    disabled={isLoading}
+                    label={`Cam: ${cameraProjection}`}
+                    onClick={handleToggleProjection}
+                /> */}
+                <SmartButton
+                    hide={!hasModel}
+                    disabled={isLoading}
+                    label={`Grid: ${showGrid ? "ON" : "OFF"}`}
+                    onClick={handleToggleGrid}
+                />
+                <SmartButton
+                    hide={!hasModel}
+                    disabled={isLoading}
+                    label="Reset View"
+                    onClick={handleResetView}
+                />
             </div>
         </div>
     )

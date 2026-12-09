@@ -1,4 +1,3 @@
-
 export const INITIAL_CAMERA_POSITION = {
     targetX: 26,
     targetY: -4,
@@ -15,6 +14,6 @@ export const INPUT_ACCEPT_IFC = '.ifc'
 export const INPUT_ACCEP_FRAG = '.frag'
 export const DEFAULT_FILE_NAME = 'untitled.frag'
 
-export const CONTROLLER_SPEED = 1
+export const CONTROLLER_SPEED = 0.35
 
 export const WORKER_URL = "/engine_fragment/worker.mjs"

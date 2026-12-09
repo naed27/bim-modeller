@@ -1,13 +1,14 @@
 import { RefObject } from "react";
-import type { Vector3 } from "three";
 import { faIcons } from "@fortawesome/free-solid-svg-icons";
 import { InputFieldLayoutProps } from "@/components/field-layouts/input-field-layout";
 
-export type ThreeMarker = {
-  id?: string
-  description?: string
-  objectVector3Coordinates: Vector3
-}
+export type BimObjectItem = {
+  localId: number;
+  modelId: string;
+  name: string;
+  category: string;
+  rawData: Record<string, any>;
+};
 
 export type Override<T, U> = Omit<T, keyof U> & U;
 

@@ -1,6 +1,5 @@
 import '@/lib/that-open/instance';
 import { createContext } from "react";
-import BimViewerMarkers from './layouts/bim-viewer-markers';
 import BimViewerCanvas from './components/bim-viewer-canvas';
 import useBimViewerLogic from './hooks/use-bim-viewer-logic';
 import SmartModal from '@/components/smart-modal/smart-modal';
@@ -21,10 +20,9 @@ export default function BimViewer() {
     return (
         <BimViewerContext.Provider value={contextValue}>
             <BimViewerCanvas/>
-            <BimViewerMarkers/>
             <BimViewerUIOverlay>
                 <BimControlPanelTop/>
-                <BimViewerWindowPool hide={!contextValue?.hasModel || contextValue?.isEditMode}>
+                <BimViewerWindowPool hide={!contextValue?.hasModel}>
                   <BimViewerSidebarLeft/>
                   <BimViewerSidebarRight/>
                 </BimViewerWindowPool>

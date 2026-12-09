@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import ENGINE from "@/lib/that-open/instance";
-import type { ModelIdMap } from "@thatopen/components"
 
-export function setupHighlighter() {
+export function setupHighlighter(
+    onSelectObject?: (payload: { modelId: string; localId: number } | null) => void
+) {
     ENGINE.highlighter.setup({ 
         world: ENGINE.world, 
         selectMaterialDefinition: {
@@ -14,27 +15,16 @@ export function setupHighlighter() {
     })
 
     ENGINE.highlighter.events.select.onHighlight.add(async (modelIdMap) => {
-        const selectedData = await fetchSelectedItemsData(modelIdMap)
-        console.log("Selected items data:", selectedData)
+        const firstEntry = Object.entries(modelIdMap)?.[0]
+        if (!firstEntry) return
+        const [modelId, localIds] = firstEntry
+        const firstLocalId = [...localIds]?.[0]
+        if (firstLocalId !== undefined) {
+            onSelectObject?.({ modelId, localId: firstLocalId })
+        }
     })
 
     ENGINE.highlighter.events.select.onClear.add(() => {
-        console.log("Selection cleared")
+        onSelectObject?.(null)
     })
-}
-
-async function fetchSelectedItemsData(
-    modelIdMap: ModelIdMap,
-) {
-    const promises = Object.entries(modelIdMap).map(async ([modelId, localIds]) => {
-        const model = ENGINE.fragments.list.get(modelId)
-        if (!model) {
-            console.warn(`Model not found: ${modelId}`)
-            return []
-        }
-        return model.getItemsData([...localIds])
-    })
-
-    const results = await Promise.all(promises)
-    return results.flat()
 }

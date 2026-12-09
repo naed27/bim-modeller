@@ -7,12 +7,13 @@ import useSmartSidebarLogic from "@/layouts/smart-sidebar/use-smart-sidebar-logi
 export default function useBimViewerLogic() {
 
     const sidebarLeftLogic = useSmartSidebarLogic({
-        className: 'max-w-[450px]',
+        isOpen: true,
+        className: 'max-w-[300px]',
         buttonClassName: 'mt-auto bottom-4 left-4',
     })
 
     const sidebarRightLogic = useSmartSidebarLogic({
-        className: 'max-w-[450px]',
+        className: 'max-w-[340px]',
         buttonClassName: 'mt-auto bottom-4 right-4',
     })
 
@@ -21,12 +22,19 @@ export default function useBimViewerLogic() {
     const bimEngineLogic = useBimEngineLogic({
         onLoadStartCallback: ()=>{
             modals?.loadFileModalLogic?.closeModal?.()
-            sidebarLeftLogic?.closeMenu?.()
             sidebarRightLogic?.closeMenu?.()
+        },
+        onModelLoadedCallback: () => {
+            sidebarLeftLogic?.openMenu?.()
+        },
+        onSelectObjectCallback: (item) => {
+            if (item) {
+                sidebarRightLogic?.openMenu?.(item)
+            }
         },
     })
 
-    const canvasController = useBimViewerController({speed: CONTROLLER_SPEED})
+    const canvasController = useBimViewerController({ speed: CONTROLLER_SPEED })
 
     return {
         ...bimEngineLogic,

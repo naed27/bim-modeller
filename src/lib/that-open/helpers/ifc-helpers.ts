@@ -34,8 +34,7 @@ export async function loadIfcFile({
       if (!file) return reject()
 
       try {
-        
-        clearFragments({onClearCallback})
+        await clearFragments({ onClearCallback })
         const data = await file.arrayBuffer()
         const buffer = new Uint8Array(data)
 
@@ -53,7 +52,7 @@ export async function loadIfcFile({
         resolve()
       } catch (err) {
         reject(err)
-      }finally{
+      } finally {
         onLoadEnd?.()
       }
     }
@@ -61,4 +60,3 @@ export async function loadIfcFile({
     input.click()
   })
 }
-
