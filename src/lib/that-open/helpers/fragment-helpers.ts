@@ -2,8 +2,8 @@ import * as THREE from "three"
 import ENGINE from "@/lib/that-open/instance"
 import { BimObjectItem } from "@/lib/types"
 import { resetCamera } from "./camera-helpers"
-import { POSITION, TARGET } from "./controller-helpers"
 import { DEFAULT_FILE_NAME, INPUT_ACCEP_FRAG, INPUT_TYPE, WORKER_URL } from "../constants"
+import { POSITION, TARGET } from "@/modules/bim-viewer/hooks/use-bim-viewer-controller"
 
 export type ObjectBoundsSummary = {
   width: number
@@ -11,17 +11,27 @@ export type ObjectBoundsSummary = {
   depth: number
 }
 
+type MaterialSnapshot = {
+  material: THREE.Material
+  opacity: number
+  transparent: boolean
+  depthWrite: boolean
+}
+
+const DIMMED_OPACITY = 0.25
+let savedMaterialSnapshots: MaterialSnapshot[] = []
+
 export function setupFragmentsManager() {
   ENGINE.fragments.init(WORKER_URL)
 
   ENGINE.world?.camera?.controls?.addEventListener?.("rest", () => ENGINE.fragments?.core?.update?.(true))
-  
+
   ENGINE.world.onCameraChanged.add((camera) => {
-    for (const [, model] of ENGINE.fragments?.list){
-      model?.useCamera?.(camera?.three);
+    for (const [, model] of ENGINE.fragments?.list) {
+      model?.useCamera?.(camera?.three)
     }
-    ENGINE.fragments?.core?.update?.(true);
-  });
+    ENGINE.fragments?.core?.update?.(true)
+  })
 
   ENGINE.fragments.list.onItemSet.add(({ value: model }: { value: any }) => {
     if (!model) return
@@ -105,6 +115,185 @@ async function computeObjectBoundingBox(model: any, localId: number): Promise<TH
   return fallbackBox.isEmpty() ? null : fallbackBox
 }
 
+function collectObstacleMeshes(excludeRoot?: THREE.Object3D | null): THREE.Object3D[] {
+  const obstacles: THREE.Object3D[] = []
+  for (const [, model] of ENGINE.fragments?.list ?? []) {
+    const root = (model as any)?.object
+    if (!root) continue
+    root.traverse((child: any) => {
+      if (!child?.isMesh || !child.visible) return
+      if (excludeRoot && (child === excludeRoot || isDescendantOf(child, excludeRoot))) return
+      obstacles.push(child)
+    })
+  }
+  return obstacles
+}
+
+function isDescendantOf(node: THREE.Object3D, ancestor: THREE.Object3D): boolean {
+  let curr: THREE.Object3D | null = node.parent
+  while (curr) {
+    if (curr === ancestor) return true
+    curr = curr.parent
+  }
+  return false
+}
+
+function pickClearCameraPosition(
+  center: THREE.Vector3,
+  fitDistance: number,
+  targetBox: THREE.Box3,
+  targetModelObject?: THREE.Object3D | null
+): THREE.Vector3 {
+  const candidateDirs = [
+    new THREE.Vector3(0.75, 0.45, 0.85),
+    new THREE.Vector3(-0.75, 0.45, 0.85),
+    new THREE.Vector3(0.75, 0.45, -0.85),
+    new THREE.Vector3(-0.75, 0.45, -0.85),
+    new THREE.Vector3(0, 0.85, 0.55),
+    new THREE.Vector3(1, 0.25, 0),
+    new THREE.Vector3(-1, 0.25, 0),
+    new THREE.Vector3(0, 0.25, 1),
+    new THREE.Vector3(0, 0.25, -1),
+  ].map((v) => v.normalize())
+
+  const obstacles = collectObstacleMeshes(targetModelObject)
+  const raycaster = new THREE.Raycaster()
+
+  let bestPos = center.clone().addScaledVector(candidateDirs[0], fitDistance)
+  let bestScore = Number.POSITIVE_INFINITY
+
+  for (const dir of candidateDirs) {
+    const pos = center.clone().addScaledVector(dir, fitDistance)
+    let penalty = 0
+
+    for (const [, model] of ENGINE.fragments?.list ?? []) {
+      const obj = (model as any)?.object
+      if (!obj || obj === targetModelObject || !obj.visible) continue
+      const modelBox = new THREE.Box3().setFromObject(obj)
+      if (!modelBox.isEmpty() && modelBox.expandByScalar(0.15).containsPoint(pos)) {
+        penalty += 100
+      }
+    }
+
+    if (obstacles.length > 0) {
+      const toCenter = center.clone().sub(pos)
+      const distToCenter = toCenter.length()
+      if (distToCenter > 0.001) {
+        raycaster.set(pos, toCenter.normalize())
+        raycaster.far = distToCenter
+        const hits = raycaster.intersectObjects(obstacles, false)
+        const blockingHits = hits.filter((h) => !targetBox.containsPoint(h.point))
+        penalty += blockingHits.length * 25
+      }
+    }
+
+    penalty += Math.abs(dir.y - 0.4) * 0.5
+
+    if (penalty < bestScore) {
+      bestScore = penalty
+      bestPos = pos
+    }
+
+    if (penalty < 0.5) break
+  }
+
+  return bestPos
+}
+
+export function restoreSceneOpacity() {
+  if (!savedMaterialSnapshots.length) return
+  for (const snap of savedMaterialSnapshots) {
+    try {
+      snap.material.opacity = snap.opacity
+      snap.material.transparent = snap.transparent
+      snap.material.depthWrite = snap.depthWrite
+      snap.material.needsUpdate = true
+    } catch {}
+  }
+  savedMaterialSnapshots = []
+}
+
+async function applyPerElementDimmingIfSupported(targetModelId: string, targetLocalId: number): Promise<boolean> {
+  const fragmentsList = ENGINE.fragments?.list
+  if (!fragmentsList) return false
+
+  let anyApplied = false
+
+  for (const [modelId, model] of fragmentsList) {
+    const m = model as any
+    if (!m?.getItemsIdsWithGeometry) continue
+
+    try {
+      const allIds: number[] = await m.getItemsIdsWithGeometry()
+      if (!allIds?.length) continue
+
+      const dimmedIds =
+        modelId === targetModelId
+          ? allIds.filter((id) => id !== targetLocalId)
+          : allIds
+
+      if (typeof m.resetColor === "function") {
+        await m.resetColor(allIds)
+      }
+
+      if (typeof m.setColor === "function" && dimmedIds.length > 0) {
+        // Note: if your @thatopen/fragments build supports alpha in setColor/highlight,
+        // use an RGBA color or a dedicated Highlighter style for true per-element alpha.
+        await m.setColor(dimmedIds, new THREE.Color(0x666666))
+        anyApplied = true
+      }
+    } catch {
+      return false
+    }
+  }
+
+  if (anyApplied) {
+    await ENGINE.fragments?.core?.update?.(true)
+  }
+
+  return anyApplied
+}
+
+export async function dimOtherObjectsOpacity(targetModelId: string, targetLocalId: number) {
+  restoreSceneOpacity()
+
+  const perElementApplied = await applyPerElementDimmingIfSupported(targetModelId, targetLocalId)
+  if (perElementApplied) {
+    return
+  }
+
+  const targetModel = ENGINE.fragments?.list?.get(targetModelId) as any
+  const targetObject = targetModel?.object as THREE.Object3D | undefined
+
+  for (const [, model] of ENGINE.fragments?.list ?? []) {
+    const root = (model as any)?.object as THREE.Object3D | undefined
+    if (!root || !root.visible) continue
+
+    root.traverse((child: any) => {
+      if (!child?.isMesh || !child.material) return
+      if (targetObject && (child === targetObject || isDescendantOf(child, targetObject))) return
+
+      const mats: THREE.Material[] = Array.isArray(child.material)
+        ? child.material
+        : [child.material]
+
+      for (const mat of mats) {
+        if (!mat || typeof mat.opacity !== "number") continue
+        savedMaterialSnapshots.push({
+          material: mat,
+          opacity: mat.opacity,
+          transparent: Boolean(mat.transparent),
+          depthWrite: mat.depthWrite !== false,
+        })
+        mat.transparent = true
+        mat.opacity = Math.min(mat.opacity, DIMMED_OPACITY)
+        mat.depthWrite = false
+        mat.needsUpdate = true
+      }
+    })
+  }
+}
+
 export async function setObjectHighlight(modelId: string, localId: number, enabled: boolean) {
   try {
     await ENGINE.highlighter?.clear?.("select")
@@ -113,16 +302,18 @@ export async function setObjectHighlight(modelId: string, localId: number, enabl
         [modelId]: new Set([localId]),
       }, true)
     }
+    await ENGINE.fragments?.core?.update?.(true)
   } catch (err) {
     console.warn("Highlight update skipped:", err)
   }
 }
 
 export async function flyToObject(modelId: string, localId: number, shouldHighlight = true) {
-  const model = ENGINE.fragments.list.get(modelId)
+  const model = ENGINE.fragments.list.get(modelId) as any
   if (!model) return
 
   await setObjectHighlight(modelId, localId, shouldHighlight)
+  await dimOtherObjectsOpacity(modelId, localId)
 
   try {
     const box = await computeObjectBoundingBox(model, localId)
@@ -141,8 +332,7 @@ export async function flyToObject(modelId: string, localId: number, shouldHighli
       1.5
     )
 
-    const viewDir = new THREE.Vector3(0.75, 0.45, 0.85).normalize()
-    const camPos = center.clone().addScaledVector(viewDir, fitDistance)
+    const camPos = pickClearCameraPosition(center, fitDistance, box, model?.object)
 
     const controls = ENGINE.world?.camera?.controls
     if (controls?.setLookAt) {
@@ -159,32 +349,12 @@ export async function flyToObject(modelId: string, localId: number, shouldHighli
   }
 }
 
-export function toggleCameraProjection() {
-  const cam = ENGINE.world?.camera as any
-  if (!cam?.setProjection || !cam?.projection) return "Perspective"
-  const next = cam.projection.current === "Perspective" ? "Orthographic" : "Perspective"
-  cam.setProjection(next)
-  return next
-}
-
 export function setGridsVisible(visible: boolean) {
   for (const [, grid] of ENGINE.grids?.list ?? []) {
     if (grid?.three) {
       grid.three.visible = visible
     }
   }
-}
-
-export async function createSectionPlaneAtObject(modelId: string, localId: number): Promise<number> {
-  const model = ENGINE.fragments.list.get(modelId)
-  if (!model || !ENGINE.clipper) return ENGINE.clipper?.list?.size ?? 0
-
-  const box = await computeObjectBoundingBox(model, localId)
-  const center = box ? box.getCenter(new THREE.Vector3()) : new THREE.Vector3()
-  const normal = new THREE.Vector3(0, -1, 0)
-
-  await ENGINE.clipper.create(ENGINE.world)
-  return ENGINE.clipper.list.size
 }
 
 export function clearSectionPlanes(): number {
@@ -250,8 +420,13 @@ export async function setIsolateObject(
 }
 
 export async function showAllModelObjects() {
+  restoreSceneOpacity()
   for (const [, model] of ENGINE.fragments.list) {
     const m = model as any
+    if (typeof m?.resetColor === "function" && typeof m?.getItemsIdsWithGeometry === "function") {
+      const ids = await m.getItemsIdsWithGeometry()
+      if (ids?.length) await m.resetColor(ids)
+    }
     if (!m?.setVisible || !m?.getItemsIdsWithGeometry) continue
     const ids = await m.getItemsIdsWithGeometry()
     if (ids?.length) await m.setVisible(ids, true)
@@ -262,6 +437,7 @@ export async function showAllModelObjects() {
 export async function clearSelectionHighlight() {
   try {
     await ENGINE.highlighter?.clear?.("select")
+    await ENGINE.fragments?.core?.update?.(true)
   } catch {}
 }
 
@@ -269,13 +445,14 @@ export const clearFragments = async ({
   onLoadEnd,
   onLoadStart,
   onClearCallback,
-}:{
-  onLoadEnd?: (...args: any) => void,
-  onLoadStart?: (...args: any) => void,
-  onClearCallback?: (...args: any) => void,
-}={}) => {
+}: {
+  onLoadEnd?: (...args: any) => void
+  onLoadStart?: (...args: any) => void
+  onClearCallback?: (...args: any) => void
+} = {}) => {
   try {
     onLoadStart?.()
+    restoreSceneOpacity()
     ENGINE.fragments.core.update(true)
     await ENGINE.highlighter?.clear?.()
     clearSectionPlanes()
@@ -285,7 +462,7 @@ export const clearFragments = async ({
       ENGINE.fragments.list.delete(key)
     }
     ENGINE.fragments.list?.clear()
-    resetCamera()
+    await resetCamera(false)
     ENGINE.fragments.core.update(true)
     ENGINE.model = undefined
     onClearCallback?.()
@@ -299,11 +476,11 @@ export async function loadFragFile({
   onLoadStart,
   onClearCallback,
   onSuccessfulLoad,
-}:{
-  onLoadEnd?: (...args: any) => void,
-  onLoadStart?: (...args: any) => void,
-  onClearCallback?: (...args: any) => void,
-  onSuccessfulLoad?: (...args: any) => void,
+}: {
+  onLoadEnd?: (...args: any) => void
+  onLoadStart?: (...args: any) => void
+  onClearCallback?: (...args: any) => void
+  onSuccessfulLoad?: (...args: any) => void
 }): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     const input = document.createElement('input')
@@ -319,7 +496,7 @@ export async function loadFragFile({
         await clearFragments({ onClearCallback })
         const data = await file.arrayBuffer()
         const buffer = new Uint8Array(data)
-        
+
         const model = await ENGINE.fragments.core.load(buffer, {
           modelId: file.name,
           camera: ENGINE.world.camera.three,
@@ -376,34 +553,34 @@ export async function loadSampleFragModel({
   onClearCallback,
   onSuccessfulLoad,
 }: {
-  onLoadEnd?: (...args: any) => void,
-  onLoadStart?: (...args: any) => void,
-  onClearCallback?: (...args: any) => void,
+  onLoadEnd?: (...args: any) => void
+  onLoadStart?: (...args: any) => void
+  onClearCallback?: (...args: any) => void
   onSuccessfulLoad?: (...args: any) => void,
 }) {
   onLoadStart?.()
 
   try {
-      await clearFragments({ onClearCallback })
+    await clearFragments({ onClearCallback })
 
-      const response = await fetch('/test-files/test-model.frag') 
-      if (!response.ok) throw new Error(`Failed to fetch model: ${response.statusText}`)
+    const response = await fetch('/test-files/test-model.frag')
+    if (!response.ok) throw new Error(`Failed to fetch model: ${response.statusText}`)
 
-      const arrayBuffer = await response.arrayBuffer()
-      const buffer = new Uint8Array(arrayBuffer)
+    const arrayBuffer = await response.arrayBuffer()
+    const buffer = new Uint8Array(arrayBuffer)
 
-      const model = await ENGINE.fragments.core.load(buffer, {
-          modelId: 'test-model.frag',
-          camera: ENGINE.world.camera.three,
-      })
+    const model = await ENGINE.fragments.core.load(buffer, {
+      modelId: 'test-model.frag',
+      camera: ENGINE.world.camera.three,
+    })
 
-      ENGINE.model = model
+    ENGINE.model = model
 
-      onSuccessfulLoad?.()
+    onSuccessfulLoad?.()
   } catch (err) {
-      console.error('Error loading sample model:', err)
-      throw err
+    console.error('Error loading sample model:', err)
+    throw err
   } finally {
-      onLoadEnd?.()
+    onLoadEnd?.()
   }
 }

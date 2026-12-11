@@ -1,9 +1,7 @@
 import * as OBC from "@thatopen/components"
 import * as OBF from "@thatopen/components-front"
-import { GeneralEditor } from "./general-editor"
 import { FragmentsModel } from "@thatopen/fragments"
 import { resetCamera } from "./helpers/camera-helpers"
-import { setupEditor } from "./helpers/general-editor"
 import { setupWorld } from "@/lib/that-open/helpers/world-helpers"
 import { setupIfcLoader } from "@/lib/that-open/helpers/ifc-helpers"
 import { setupHighlighter } from "@/lib/that-open/helpers/highlighter-helpers"
@@ -23,13 +21,12 @@ const world = worlds.create<
     OBC.SimpleRenderer
 >();
 
-const generateEngine = async (containerElement: HTMLDivElement) => {
+const generateEngine = async (containerElement: HTMLElement) => {
     await setupWorld(containerElement)
     clipper.enabled = true
     await setupIfcLoader()
     setupFragmentsManager()
     setupHighlighter()
-    setupEditor()
     resetCamera()
     return ENGINE
 }
@@ -45,7 +42,6 @@ const ENGINE = {
     highlighter,
     generateEngine,
     model: undefined as (undefined | FragmentsModel),
-    generalEditor: undefined as (undefined | GeneralEditor),
 }
 
 export default ENGINE

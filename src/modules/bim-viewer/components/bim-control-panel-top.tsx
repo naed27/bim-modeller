@@ -6,18 +6,16 @@ export default function BimControlPanelTop() {
 
     const {
         hasModel,
+        showGrid,
         isLoading,
-        selectedObject,
         isIsolated,
+        selectedObject,
+        handleResetView,
+        handleToggleGrid,
         hiddenObjectKeys,
         hiddenCategories,
-        cameraProjection,
-        showGrid,
         sectionPlaneCount,
-        handleResetView,
         handleShowAllObjects,
-        handleToggleProjection,
-        handleToggleGrid,
         handleClearSectionPlanes,
     } = useContext(BimViewerContext)
 
@@ -51,12 +49,6 @@ export default function BimControlPanelTop() {
             <div className="flex flex-wrap gap-2 justify-center" />
 
             <div className="flex flex-wrap gap-2 justify-end">
-                {/* <SmartButton
-                    hide={!hasModel}
-                    disabled={isLoading}
-                    label={`Cam: ${cameraProjection}`}
-                    onClick={handleToggleProjection}
-                /> */}
                 <SmartButton
                     hide={!hasModel}
                     disabled={isLoading}

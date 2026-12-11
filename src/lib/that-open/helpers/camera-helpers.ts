@@ -1,21 +1,41 @@
-import ENGINE from "../instance"
-import { INITIAL_CAMERA_POSITION } from "../constants";
-import { POSITION, TARGET } from "./controller-helpers";
+import ENGINE from "@/lib/that-open/instance"
+import { INITIAL_CAMERA_POSITION } from "@/lib/that-open/constants"
+import { POSITION, TARGET } from "@/modules/bim-viewer/hooks/use-bim-viewer-controller"
 
-export const resetCamera = async () => {
+export async function resetCamera(animate = true) {
+    const controls = ENGINE.world?.camera?.controls
+    if (!controls?.setLookAt) return
 
-    await ENGINE.world.camera.controls.setLookAt(
-        INITIAL_CAMERA_POSITION?.positionX,
-        INITIAL_CAMERA_POSITION?.positionY,
-        INITIAL_CAMERA_POSITION?.positionZ,
-        INITIAL_CAMERA_POSITION?.targetX,
-        INITIAL_CAMERA_POSITION?.targetY,
-        INITIAL_CAMERA_POSITION?.targetZ,
-    );
+    POSITION.set(
+        INITIAL_CAMERA_POSITION.positionX,
+        INITIAL_CAMERA_POSITION.positionY,
+        INITIAL_CAMERA_POSITION.positionZ
+    )
+    TARGET.set(
+        INITIAL_CAMERA_POSITION.targetX,
+        INITIAL_CAMERA_POSITION.targetY,
+        INITIAL_CAMERA_POSITION.targetZ
+    )
 
-    const controls = ENGINE.world.camera.controls
-    
-    controls.getPosition(POSITION)
-    controls.getTarget(TARGET)
-
+    try {
+        await controls.setLookAt(
+            POSITION.x,
+            POSITION.y,
+            POSITION.z,
+            TARGET.x,
+            TARGET.y,
+            TARGET.z,
+            animate
+        )
+    } catch {
+        controls.setLookAt(
+            POSITION.x,
+            POSITION.y,
+            POSITION.z,
+            TARGET.x,
+            TARGET.y,
+            TARGET.z,
+            false
+        )
+    }
 }

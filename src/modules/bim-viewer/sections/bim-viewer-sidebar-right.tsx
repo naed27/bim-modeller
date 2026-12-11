@@ -1,11 +1,11 @@
-import { useContext, useEffect, useMemo, useState } from "react"
-import { BimViewerContext } from "../bim-viewer"
-import SmartSidebar from "@/layouts/smart-sidebar/smart-sidebar"
-import SmartButton from "@/components/ui/smart-button"
-import { formatKey } from "@/helpers/format-helpers"
 import { ResponsiveBar } from "@nivo/bar"
 import { ResponsivePie } from "@nivo/pie"
+import { BimViewerContext } from "../bim-viewer"
+import { formatKey } from "@/helpers/format-helpers"
 import { CHART_THEME } from "@/components/nivo/theme"
+import SmartButton from "@/components/ui/smart-button"
+import SmartSidebar from "@/layouts/smart-sidebar/smart-sidebar"
+import { useContext, useEffect, useMemo, useState } from "react"
 
 const INITIAL_PSETS_LIMIT = 6
 
@@ -38,20 +38,19 @@ export default function BimViewerSidebarRight() {
 
     const {
         isLoading,
+        isIsolated,
         modelObjects,
+        isHighlighted,
         categoryCounts,
         selectedObject,
-        selectedDimensions,
-        sidebarRightLogic,
-        isHighlighted,
-        isIsolated,
         hiddenObjectKeys,
         hiddenCategories,
+        sidebarRightLogic,
         handleSelectObject,
+        selectedDimensions,
         handleToggleHighlight,
-        handleToggleIsolateSelected,
         handleToggleHideSelected,
-        handleAddSectionPlane,
+        handleToggleIsolateSelected,
     } = useContext(BimViewerContext)
 
     const [activeTab, setActiveTab] = useState<"details" | "analytics">("details")
@@ -285,23 +284,18 @@ export default function BimViewerSidebarRight() {
                                 />
                                 <SmartButton
                                     disabled={isLoading}
-                                    label={isHighlighted ? "Remove Highlight" : "Show Highlight"}
+                                    label={isHighlighted ? "Unhighlight" : "Highlight"}
                                     onClick={handleToggleHighlight}
                                     className={!isHighlighted ? "bg-amber-900/60 border-amber-500/60" : ""}
                                 />
                                 <SmartButton
                                     disabled={isLoading}
-                                    label={isSelectedHidden ? "Show Object" : "Hide Object"}
+                                    label={isSelectedHidden ? "Show" : "Hide"}
                                     onClick={handleToggleHideSelected}
                                 />
-                                {/* <SmartButton
-                                    disabled={isLoading}
-                                    label="Section Plane"
-                                    onClick={handleAddSectionPlane}
-                                /> */}
                                 <SmartButton
                                     disabled={isLoading}
-                                    label={copied ? "Copied!" : "Copy Data"}
+                                    label={copied ? "Copied!" : "Copy"}
                                     onClick={handleCopyJson}
                                 />
                             </div>
