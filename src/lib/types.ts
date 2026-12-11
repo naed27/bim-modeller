@@ -2,11 +2,44 @@ import { RefObject } from "react";
 import { faIcons } from "@fortawesome/free-solid-svg-icons";
 import { InputFieldLayoutProps } from "@/components/field-layouts/input-field-layout";
 
+export type CameraProjectionMode = "Perspective" | "Orthographic";
+
+export type PlanOrElevationPreset =
+  | "3D"
+  | "TOP_PLAN"
+  | "FRONT_ELEVATION"
+  | "BACK_ELEVATION"
+  | "LEFT_ELEVATION"
+  | "RIGHT_ELEVATION";
+
+export type SavedCameraViewpoint = {
+  id: string;
+  name: string;
+  projection: CameraProjectionMode;
+  position: { x: number; y: number; z: number };
+  target: { x: number; y: number; z: number };
+  selectedObjectKey?: string | null;
+};
+
+export type SpatialNode = {
+  id: string;
+  label: string;
+  kind: "PROJECT" | "SITE" | "BUILDING" | "STOREY" | "CATEGORY" | "ELEMENT";
+  category?: string;
+  objectItem?: BimObjectItem;
+  children: SpatialNode[];
+};
+
 export type BimObjectItem = {
   localId: number;
   modelId: string;
   name: string;
   category: string;
+  storey?: string;
+  building?: string;
+  site?: string;
+  project?: string;
+  classifications?: string[];
   rawData: Record<string, any>;
 };
 
